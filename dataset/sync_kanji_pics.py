@@ -30,6 +30,8 @@ BASE = "https://xntlkyjjxhtmojaamxvc.supabase.co"
 KEY = "sb_publishable_lShSA_dy3AYAGRx0Qy_p8Q_nKJTLyBw"
 BUCKET = "jl-files"
 USER = "main"
+IMG_EXT = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png",
+           "svg": "image/svg+xml", "webp": "image/webp", "gif": "image/gif"}
 
 def hdrs(extra=None):
     h = {"apikey": KEY, "Authorization": "Bearer " + KEY}
@@ -80,7 +82,7 @@ def main():
     for m in rec["files"]["added"]:
         meta_by_size.setdefault(m.get("size"), []).append(m)
 
-    photos = sorted(f for f in os.listdir(PICS) if f.lower().endswith(".jpg"))
+    photos = sorted(f for f in os.listdir(PICS) if f.rsplit(".", 1)[-1].lower() in IMG_EXT or re.match(r"[A-Za-z][A-Za-z0-9_]*\d", f))
     local = {f: os.path.getsize(os.path.join(PICS, f)) for f in photos}
     renamed, unmatched = 0, []
     for f in photos:
@@ -105,21 +107,23 @@ def main():
         for f in unmatched: print("  -", f, "(%d bytes)" % local[f])
 
     kanji_rows = read_kanji_md()
-    photos = sorted(f for f in os.listdir(PICS) if f.lower().endswith(".jpg"))
+    photos = sorted(f for f in os.listdir(PICS) if f.rsplit(".", 1)[-1].lower() in IMG_EXT)
     attached = 0
     for kid, char in kanji_rows:
-        photo = char + ".jpg"
-        path = os.path.join(PICS, photo)
-        if kid in kimg or not os.path.exists(path):
+        cands = [f for f in photos if f.rsplit(".", 1)[0] == char]
+        if not cands or kid in kimg:
             continue
+        photo = cands[0]
+        ext = photo.rsplit(".", 1)[-1].lower()
+        path = os.path.join(PICS, photo)
         blob = open(path, "rb").read()
         fid = "f_kimg_%s_%d" % (kid, int(time.time() * 1000))
         req = urllib.request.Request(BASE + "/storage/v1/object/" + BUCKET + "/" + USER + "/" + fid,
-            data=blob, headers=hdrs({"x-upsert": "true", "Content-Type": "image/jpeg"}), method="POST")
+            data=blob, headers=hdrs({"x-upsert": "true", "Content-Type": IMG_EXT[ext]}), method="POST")
         with urllib.request.urlopen(req, timeout=120) as r:
             assert r.status in (200, 201), (fid, r.status)
-        rec["files"]["added"].append({"id": fid, "cat": "image", "name": "kanji_%s.jpg" % char,
-            "type": "image/jpeg", "size": len(blob), "added": time.strftime("%Y-%m-%d")})
+        rec["files"]["added"].append({"id": fid, "cat": "image", "name": "kanji_%s.%s" % (char, ext),
+            "type": IMG_EXT[ext], "size": len(blob), "added": time.strftime("%Y-%m-%d")})
         kimg[kid] = fid
         attached += 1
         print("attached %s (%s) -> %s" % (char, kid, fid))
@@ -131,7 +135,7 @@ def main():
     rec = get_record(); kimg = rec["prefs"].get("kimg", {})
     names = bucket_names()
     meta = {m["id"]: m for m in rec["files"]["added"]}
-    photos = sorted(f for f in os.listdir(PICS) if f.lower().endswith(".jpg"))
+    photos = sorted(f for f in os.listdir(PICS) if f.rsplit(".", 1)[-1].lower() in IMG_EXT)
     sizes = {f: os.path.getsize(os.path.join(PICS, f)) for f in photos}
     missing = [fid for fid in kimg.values() if fid not in names]
     mapping = {}
