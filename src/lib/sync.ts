@@ -103,13 +103,23 @@ export function pushUserData() {
           headers: cloudHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
           body: JSON.stringify({ user_id: JL_CLOUD.user || 'main', data: merged }),
         }).then(() => {
-          /* remember that the cloud now matches this browser */
+          /* remember that the cloud now matches this browser — and fold the
+             merged record back into the local store. Without this, cloud-only
+             data (prefs like kimg, files) written by another device or a
+             script AFTER this device's last pull would never be adopted here:
+             this push stamped a fresh _sync.at locally, so pullUserData's
+             newer-server gate would skip the record forever. Local values
+             still win for prefs (the local copy may be newer than what we
+             just pushed); kinds and files accumulate. */
           try {
             const cur = JSON.parse(localStorage.getItem(STORE_KEY) || '{}');
-            if (!cur._sync || (cur._sync.at || 0) <= merged._sync.at) {
-              cur._sync = merged._sync;
-              localStorage.setItem(STORE_KEY, JSON.stringify(cur));
-            }
+            const healed: any = mergeRecords(cur, merged);
+            healed.prefs = Object.assign({}, merged.prefs, cur.prefs);
+            const curAt = (cur && cur._sync && cur._sync.at) || 0;
+            healed._sync = curAt > merged._sync.at ? cur._sync : merged._sync;
+            const before = JSON.stringify(cur);
+            localStorage.setItem(STORE_KEY, JSON.stringify(healed));
+            if (JSON.stringify(healed) !== before) notify();
           } catch (e3) {}
         });
       })
