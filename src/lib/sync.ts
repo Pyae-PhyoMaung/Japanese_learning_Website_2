@@ -4,7 +4,7 @@
    we write the merged record and notify subscribers, so React re-renders
    in place without losing in-progress form/quiz state. */
 import { JL_CLOUD, cloudEnabled, cloudHeaders } from './config';
-import { STORE_KEY, getUser, notify, KINDS } from './store';
+import { STORE_KEY, getUser, notify, KINDS, DATA_VER } from './store';
 import type { UserRecord } from './types';
 
 function qs(): string {
@@ -27,6 +27,24 @@ export function userHasContent(u: any): boolean {
     for (const pk of Object.keys(p)) { if (pk !== 'level') return true; }
   } catch (e) {}
   return false;
+}
+
+/* ---------- md-rebuild transition (2026-11 "md2026") ----------
+   The kanji/vocab base data were rebuilt from dataset/kanji.md +
+   dataset/vocab.md and contain every pre-existing user addition/edit. A
+   record that has NOT run the migration still carries those rows as
+   overlays — without this guard the accumulate-only merge would resurrect
+   them forever. When exactly one side is migrated, the OTHER side's stale
+   kanji/vocab kinds are dropped before merging. Post-migration edits made
+   by the user merge normally on both-migrated records. */
+function isMigrated(r: any): boolean {
+  return Boolean(r && r.prefs && r.prefs.dataver === DATA_VER);
+}
+function stripKinds(r: any): any {
+  return Object.assign({}, r, {
+    kanji: { added: [], edited: {}, deleted: {} },
+    vocab: { added: [], edited: {}, deleted: {} },
+  });
 }
 
 /* Merge two user records — items ACCUMULATE by id, deletions accumulate as
@@ -72,7 +90,13 @@ export function pushUserData() {
       .then((r) => (r.ok ? r.json() : null))
       .then((rows: any) => {
         const srv = rows && rows[0] && rows[0].data ? rows[0].data : null;
-        const merged = srv ? mergeRecords(srv, local) : local;
+        let a: any = srv, b: any = local;
+        if (srv) {
+          const sm = isMigrated(srv), lm = isMigrated(local);
+          if (lm && !sm) a = stripKinds(srv);
+          else if (!lm && sm) b = stripKinds(local);
+        }
+        const merged = srv ? mergeRecords(a, b) : local;
         merged._sync = { at: Date.now(), dev: String(navigator.userAgent || '').slice(0, 40) };
         return fetch(JL_CLOUD.url + '/rest/v1/user_data', {
           method: 'POST',
@@ -123,7 +147,11 @@ export function pullUserData(done?: (r: { updated: boolean }) => void) {
         if (!userHasContent(local)) {
           merged = srv; /* nothing here — just take the server copy */
         } else {
-          merged = mergeRecords(local, srv);
+          let a: any = local, b: any = srv;
+          const lm = isMigrated(local), sm = isMigrated(srv);
+          if (sm && !lm) a = stripKinds(local);
+          else if (!sm && lm) b = stripKinds(srv);
+          merged = mergeRecords(a, b);
           merged._sync = srv._sync;
         }
         try { localStorage.setItem(STORE_KEY, JSON.stringify(merged)); } catch (e) {}

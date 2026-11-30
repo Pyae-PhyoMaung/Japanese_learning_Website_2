@@ -1,7 +1,7 @@
 /* JL data-access layer — port of app.js's merged()/byLevel()/chapters()/
    chapterTitle()/kexVocab()/level()/kimg: base data + user edits merged at
    read time, JLPT levels, chapter registry with renamed titles. */
-import { KANJI, VOCAB, GRAMMAR, SENTENCES } from './data';
+import { KANJI, VOCAB, GRAMMAR, SENTENCES, REMOVED_IDS } from './data';
 import { getUser, pref, subscribe, getVersion, notify } from './store';
 import type { Kanji, Vocab, Grammar, Sentence } from './types';
 
@@ -28,8 +28,17 @@ export function merged<T = any>(kind: string): T[] {
     const e = ed[id];
     out.push(e && typeof e === 'object' ? Object.assign({}, it, e, { id }) : { ...it, id });
   });
+  /* user-added rows are skipped when their id is already baked into the
+     base data (the 2026-11 md rebuild folded every user addition into the
+     base) or when the id was dropped from the canonical dataset — stale
+     synced copies of them must never double up */
+  const gone = REMOVED_IDS[kind] || {};
+  const baseIds: Record<string, boolean> = {};
+  (base[kind] || []).forEach((it: any) => { if (it && it.id != null) baseIds[it.id] = true; });
   (Array.isArray(s.added) ? s.added : []).forEach((it: any) => {
-    if (it && typeof it === 'object') out.push(it);
+    if (!it || typeof it !== 'object') return;
+    if (it.id != null && (baseIds[it.id] || gone[it.id])) return;
+    out.push(it);
   });
   return out;
 }

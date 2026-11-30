@@ -64,10 +64,13 @@ export function remove(kind: string, id: string) {
   const s: KindStore = (u as any)[kind];
   if (String(id).indexOf('u_') === 0) {
     s.added = s.added.filter((x) => x.id !== id);
-  } else {
-    s.deleted[id] = true;
-    if (s.edited) delete s.edited[id];
   }
+  /* tombstone even u_-prefixed ids: the rebuilt base data (2026-11 md
+     rebuild) contains user-added rows baked in, so deleting one must also
+     hide the base copy — tombstones accumulate and cloud-sync, so the
+     deletion reaches every device */
+  s.deleted[id] = true;
+  if (s.edited) delete s.edited[id];
   setUser(u);
 }
 
@@ -75,6 +78,28 @@ export function restore(kind: string, id: string) {
   const u = getUser();
   const s: any = (u as any)[kind];
   if (s && s.deleted && s.deleted[id]) { delete s.deleted[id]; setUser(u); }
+}
+
+/* One-time dataset migration (2026-11 "md2026"): the kanji & vocab base
+   data were rebuilt from dataset/kanji.md + dataset/vocab.md and now
+   already contain every pre-existing user addition/edit. Old local copies
+   of those overlays would only double up, so each device drops its local
+   kanji/vocab overlay once and stamps prefs.dataver. sync.ts strips the
+   same stale kinds from the server copy during the transition, so the
+   cleanup reaches every device. */
+export const DATA_VER = 'md2026';
+
+export function migrateDataset() {
+  try {
+    if (typeof window === 'undefined') return;
+    const u: any = getUser();
+    u.prefs = u.prefs || {};
+    if (u.prefs.dataver === DATA_VER) return;
+    u.prefs.dataver = DATA_VER;
+    u.kanji = { added: [], edited: {}, deleted: {} };
+    u.vocab = { added: [], edited: {}, deleted: {} };
+    setUser(u); /* local write + schedulePush (the push strips the stale server kinds) */
+  } catch (e) {}
 }
 
 /* one-time repair of saved user data (same guard flag as the original site;

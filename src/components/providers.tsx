@@ -2,9 +2,10 @@
 
 import * as React from 'react';
 import { ThemeProvider } from 'next-themes';
-import { pref, notify, subscribe, getVersion, migrateShape } from '@/lib/store';
+import { pref, notify, subscribe, getVersion, migrateShape, migrateDataset } from '@/lib/store';
 import { loadZg } from '@/lib/zg';
 import { startLiveSync, pullUserData } from '@/lib/sync';
+import { repairCloudFiles } from '@/lib/files';
 import { MM } from '@/lib/mm';
 
 /* ---------- language (English / Myanmar) — pref 'lang', MM dictionary ---------- */
@@ -44,9 +45,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     /* same boot sequence as the original site's app.js */
     migrateShape();
+    /* one-time dataset migration BEFORE the first pull, so this device's
+       stale kanji/vocab overlays are cleared before they can merge back */
+    migrateDataset();
     loadZg();
     pullUserData();
     startLiveSync();
+    /* re-upload any local blob that is missing from the cloud bucket
+       (kanji memory images that failed to upload) — at most once per 6h */
+    repairCloudFiles();
     setLangState(pref('lang') === 'mm' ? 'mm' : 'en');
     return subscribe(() => force((v) => v + 1)); /* store changes re-render t() users */
   }, []);

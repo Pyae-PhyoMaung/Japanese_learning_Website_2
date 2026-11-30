@@ -3,7 +3,7 @@
    to / downloaded from the Supabase 'jl-files' bucket (<= 40 MB). */
 import type { FileMeta, UserRecord } from './types';
 import { getUser, setUser, notify } from './store';
-import { cloudEnabled, cloudFileUrl, cloudHeaders } from './config';
+import { JL_CLOUD, cloudEnabled, cloudFileUrl, cloudHeaders } from './config';
 import { mmfixValue } from './zg';
 
 const FDB_NAME = 'jl-files';
@@ -105,18 +105,29 @@ export async function filesTrashed(): Promise<FileMeta[]> {
   }
 }
 
+/* cloud upload with silent retries — a single failed attempt used to
+   leave the file on ONE device only (that is exactly how some kanji images
+   ended up invisible everywhere else) */
+function cloudUpload(id: string, blob: Blob, type?: string) {
+  if (!cloudEnabled()) return;
+  const go = (n: number) => {
+    fetch(cloudFileUrl(id), {
+      method: 'POST',
+      headers: cloudHeaders({ 'x-upsert': 'true', 'Content-Type': type || 'application/octet-stream' }),
+      body: blob,
+    }).catch(() => { if (n < 3) setTimeout(() => go(n + 1), 1500 * (n + 1)); });
+  };
+  go(0);
+}
+
 export async function filePut(meta: FileMeta, blob?: Blob): Promise<FileMeta> {
   try {
     await fop('readwrite', (s) => s.put({ id: meta.id, name: meta.name, type: meta.type, cat: meta.cat, size: meta.size, added: meta.added, blob }));
   } catch (e) {}
   fileMetaAdd(meta);
   /* also upload the blob to cloud storage when configured and not too big */
-  if (blob && (blob.size || meta.size || 0) <= 40 * 1024 * 1024 && cloudEnabled()) {
-    fetch(cloudFileUrl(meta.id), {
-      method: 'POST',
-      headers: cloudHeaders({ 'x-upsert': 'true', 'Content-Type': meta.type || 'application/octet-stream' }),
-      body: blob,
-    }).catch(() => {});
+  if (blob && (blob.size || meta.size || 0) <= 40 * 1024 * 1024) {
+    cloudUpload(meta.id, blob, meta.type);
   }
   return meta;
 }
@@ -190,4 +201,43 @@ export function fileDel(id: string) {
 /* metadata for external use (name/category by id), without loading the blob */
 export function fileMetaById(id: string): FileMeta | null {
   return ((getUser().files && getUser().files!.added) || []).filter((m) => m.id === id)[0] || null;
+}
+
+/* ---------- cloud self-heal (2026-11) ----------
+   Some earlier blob uploads failed silently, so ~27 kanji memory images
+   existed only in the uploading device's IndexedDB and were invisible on
+   every other device. This pass lists the cloud bucket once, then re-uploads
+   any local blob that is missing there, so the device that still has the
+   image repairs it for everyone. Runs at most once every 6 hours. */
+const REPAIR_AT_KEY = 'jl_cloudrepair_at';
+
+export async function repairCloudFiles(): Promise<number> {
+  if (typeof window === 'undefined' || !cloudEnabled()) return 0;
+  try {
+    const last = Number(localStorage.getItem(REPAIR_AT_KEY) || '0');
+    if (Date.now() - last < 6 * 60 * 60 * 1000) return 0;
+    localStorage.setItem(REPAIR_AT_KEY, String(Date.now()));
+    const rows: any[] = await fop<any>('readonly', (s) => s.getAll());
+    const locals = (rows || []).filter((r) => r && r.blob && !r.trashed);
+    if (!locals.length) return 0;
+    const res = await fetch(JL_CLOUD.url + '/storage/v1/object/list/' + JL_CLOUD.bucket, {
+      method: 'POST',
+      headers: cloudHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ prefix: (JL_CLOUD.user || 'main') + '/', limit: 1000, offset: 0 }),
+    });
+    if (!res.ok) return 0;
+    const list: any[] = await res.json();
+    const names: Record<string, boolean> = {};
+    (list || []).forEach((it: any) => { if (it && it.name) names[it.name] = true; });
+    let n = 0;
+    locals.forEach((r) => {
+      if (!names[r.id]) {
+        n += 1;
+        cloudUpload(r.id, r.blob, r.type);
+      }
+    });
+    return n;
+  } catch (e) {
+    return 0;
+  }
 }

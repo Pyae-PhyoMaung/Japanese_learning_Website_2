@@ -127,16 +127,20 @@ function KanjiDetail({ k, onClose }: { k: Kanji; onClose: () => void }) {
   const toast = useToast();
   const [fid, setFid] = React.useState<string | null>(kimgGet(k.id));
   const [imgUrl, setImgUrl] = React.useState<string | null>(null);
+  const [imgErr, setImgErr] = React.useState(false);
   const [pickOpen, setPickOpen] = React.useState(false);
   const [images, setImages] = React.useState<FileMeta[]>([]);
   const fileInp = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
-    if (!fid) { setImgUrl(null); return; }
+    if (!fid) { setImgUrl(null); setImgErr(false); return; }
     let alive = true;
+    setImgErr(false);
     fileGet(fid).then((f) => {
-      if (alive && f && f.blob) setImgUrl(URL.createObjectURL(f.blob));
-    }).catch(() => {});
+      if (!alive) return;
+      if (f && f.blob) setImgUrl(URL.createObjectURL(f.blob));
+      else setImgErr(true);
+    }).catch(() => { if (alive) setImgErr(true); });
     return () => { alive = false; };
   }, [fid]);
 
@@ -219,7 +223,11 @@ function KanjiDetail({ k, onClose }: { k: Kanji; onClose: () => void }) {
           <div className="text-center">
             {fid ? (
               <>
-                {imgUrl ? <img src={imgUrl} alt="memory image" className="mx-auto max-h-64 rounded-lg border" /> : null}
+                {imgUrl ? (
+                  <img src={imgUrl} alt="memory image" className="mx-auto max-h-64 rounded-lg border" />
+                ) : imgErr ? (
+                  <p className="text-xs text-muted-foreground">Image not on this device or the cloud yet — open the app once on the device it was added from so it re-uploads, or attach it again here.</p>
+                ) : null}
                 <div className="mt-2 flex justify-center gap-2">
                   <Button size="sm" onClick={() => fileInp.current?.click()}>{t('🔄 Change image')}</Button>
                   <Button size="sm" variant="ghost" onClick={removeImg}>{t('🗑 Remove')}</Button>
