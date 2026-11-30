@@ -1,8 +1,8 @@
 # Kanji
 
-Source: `japanese-learning-backup-2026-11-29.json` — section `kanji` (added: 25, edited: 110, deleted: 0), grouped by chapter (chapter list from `prefs.uchapters`). Additionally, 8 base kanji that the backup-only export had silently dropped (never edited, so absent from the user store) were restored from the app's previous base data: k34 竹, k69 行, k70 来, k71 帰, k72 米, k75 肉, k83 明, k115 畑.
+Source: `japanese-learning-backup-2026-11-29.json` — section `kanji` (added: 25, edited: 110, deleted: 0), grouped by chapter (chapter list from `prefs.uchapters`). Additionally, 8 base kanji that the backup-only export had silently dropped (never edited, so absent from the user store) were restored from the app's previous base data: k34 竹, k69 行, k70 来, k71 帰, k72 米, k75 肉, k83 明, k115 畑. Junk test rows (heyyo / he / heyo / hi) were removed from the canon and are hidden on every device via REMOVED_IDS tombstones.
 
-## Chapter 1 (14 kanji)
+## Chapter 1 (11 kanji)
 
 | id | kanji | on | kun | meaning | en | level | chapter | chapterTitle | examples |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -17,9 +17,6 @@ Source: `japanese-learning-backup-2026-11-29.json` — section `kanji` (added: 2
 | k31 | 田 | デン | た | လယ်ယာနှင့်သက်ဆိုင်သော | rice field | N5 | 1 | Chapter 1 | 田んぼ（たんぼ）လယ်ကွင်း; 水田（すいでん）ရေသွန်းလောင်းစိုက်ပျိုးသောလယ်ကွင်း; 山田さん（やまださん）Mr.Yamada |
 | k113 | 川 |  | かわ (-がわ) | မြစ်၊ချောင်း | river | N5 | 1 | Chapter 1 | 川（かわ）မြစ်ချောင်း; ナイル川（ナイルがわ）နိုင်းမြစ်; アマゾン川（アマゾンがわ）အမေဇုန်မြစ်; 山川さん（やまかわさん）Mr.Yamakawa; 川口さん（かわぐちさん）Mr.Kawaguchi |
 | u_1794739252491_319 | 川 | がわ | かわ | မြစ်ချောင်း | River | N5 | 1 | Chapter 1 | ナイル川 （ナイルがわ）နိုင်းမြစ်; アマゾン川（アマゾンがわ）အမေဇုန်မြစ်; 山川さん（やまかわさん ）Mr.Yamakawa; 川口さん（かわぐちさん）Mr.Kawaguchi |
-| u_mwtex4qaz9oaj | heyyo | hi | hi | hi | hello, nice to meet ya | N5 | 1 | Chapter 1 | hi（hi）hi |
-| u_mwteyv4unfagw | he | he | he | he |  | N5 | 1 | Chapter 1 |  |
-| u_mwtfjuegg8ky2 | heyo |  |  |  |  | N5 | 1 | Chapter 1 |  |
 
 ## Chapter 2 (11 kanji)
 
@@ -204,8 +201,3 @@ Source: `japanese-learning-backup-2026-11-29.json` — section `kanji` (added: 2
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | u_1794742340001_4286 | 何 |  | なに/なん | ဘာ၊ ဘယ်ဟာ | what |  | 14 | 時間 (Time) | 何か（なにか）တစ်ခုခု; 何時 （なんじ ）ဘယ်နှစ်နာရီ; 何よう日（なんようび）ဘယ်နေ့; 何月 （なんがつ）ဘယ်လ |
 
-## Chapter 16 (1 kanji)
-
-| id | kanji | on | kun | meaning | en | level | chapter | chapterTitle | examples |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| u_1795447250925_5286 | hi |  |  |  | hello nice to meet ya | N5 | 16 | Chapter 16 |  |

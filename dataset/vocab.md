@@ -110,7 +110,6 @@ Source: `japanese-learning-backup-2026-11-29.json` (vocab section + kanji exampl
 | アマゾン川 | アマゾンがわ | အမေဇုန်မြစ် |
 | 山川さん | やまかわさん | Mr.Yamakawa |
 | 川口さん | かわぐちさん | Mr.Kawaguchi |
-| hi | hi | hi |
 
 ## Chapter 2
 
