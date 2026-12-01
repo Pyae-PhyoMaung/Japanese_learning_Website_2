@@ -162,12 +162,16 @@ export function schedulePush() {
   syncTimer = setTimeout(pushUserData, 1500);
 }
 
-export function pullUserData(done?: (r: { updated: boolean; error?: boolean }) => void) {
+export function pullUserData(done?: (r: { updated: boolean; error?: boolean; http?: boolean }) => void) {
   if (typeof fetch === 'undefined' || !cloudEnabled()) { if (done) done({ updated: false }); return; }
   fetch(qs(), { headers: cloudHeaders() })
-    .then((r) => (r.ok ? r.json() : null))
-    .then((rows: any) => {
-      if (rows === null) { if (done) done({ updated: false, error: true }); return; } /* fetch or server error */
+    .then((r) => {
+      if (!r.ok) return { __failed: true, status: r.status }; /* server reached, but errored */
+      return r.json().then((rows: any) => ({ __failed: false, rows }));
+    })
+    .then((res: any) => {
+      if (res && res.__failed) { console.log('[sync] pull failed: HTTP', res.status); if (done) done({ updated: false, error: true, http: true }); return; }
+      const rows = res && res.rows;
       const srv = rows && rows[0] && rows[0].data;
       if (!srv || !srv._sync) { if (done) done({ updated: false }); return; }
       const local = getUser();

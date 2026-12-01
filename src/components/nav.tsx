@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useTheme } from 'next-themes';
 import { cn } from '@/lib/utils';
-import { useT, useToast } from '@/components/providers';
+import { useT, useToast, useToastDismiss } from '@/components/providers';
 import { pullUserData } from '@/lib/sync';
 import { level, useJL } from '@/lib/jl';
 
@@ -52,7 +52,24 @@ export function Nav() {
   const path = usePathname() || '/';
   const { t, lang, setLang } = useT();
   const toast = useToast();
+  const dismissToast = useToastDismiss();
+  const [syncing, setSyncing] = React.useState(false);
   const { theme, setTheme } = useTheme();
+
+  /* manual sync with a visible "waiting" notice: on a slow connection the
+     pull can take many seconds, so a sticky toast stays up until it finishes,
+     and the result distinguishes no-connection from a server error */
+  const syncNow = () => {
+    if (syncing) return;
+    setSyncing(true);
+    const tid = toast(t('⏳ Syncing with the cloud — this can take a while on a slow connection'), 'info', { sticky: true });
+    pullUserData((r) => {
+      setSyncing(false);
+      if (tid != null) dismissToast(tid);
+      if (r && r.error) toast(t(r.http ? 'Sync failed — server error' : 'Sync failed — no connection to the cloud'), 'err');
+      else toast(t(r && r.updated ? 'Data updated ✓' : 'Already up to date'), 'ok');
+    });
+  };
   const [open, setOpen] = React.useState<string | null>(null);
   const [pinned, setPinned] = React.useState<string | null>(null); /* a clicked dropdown stays open until a click outside the nav */
   const [mounted, setMounted] = React.useState(false);
@@ -151,14 +168,14 @@ export function Nav() {
           <div className="ml-auto flex items-center gap-2 pl-2">
             {/* visible build tag — lets us verify on any device which build is
                 actually running (deploy/cache checks) */}
-            <span className="hidden select-none text-[10px] text-muted-foreground sm:inline" title="Site build">v2026-12-01c</span>
+            <span className="hidden select-none text-[10px] text-muted-foreground sm:inline" title="Site build">v2026-12-01d</span>
             <button
               type="button"
               title="Check for new data"
-              className="flex h-8 w-8 items-center justify-center rounded-full border bg-card text-sm hover:bg-accent"
-              onClick={() => pullUserData((r) => toast(r && r.error ? 'Sync failed — check your connection' : r && r.updated ? 'Data updated ✓' : 'Already up to date', r && r.error ? 'err' : 'ok'))}
+              className={'flex h-8 w-8 items-center justify-center rounded-full border bg-card text-sm hover:bg-accent' + (syncing ? ' animate-spin' : '')}
+              onClick={syncNow}
             >
-              ↻
+              {syncing ? '⟳' : '↻'}
             </button>
             <button type="button" title="Myanmar / English" className="flex h-8 items-center rounded-full border bg-card px-3 text-sm hover:bg-accent" onClick={() => setLang(lang === 'mm' ? 'en' : 'mm')}>
               {lang === 'mm' ? 'English' : 'မြန်မာ'}

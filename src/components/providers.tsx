@@ -23,12 +23,16 @@ export function tt(s: string, lang: string): string {
 }
 
 /* ---------- toasts (port of JL.toast) ---------- */
-type ToastItem = { id: number; msg: string; kind?: string };
-const ToastCtx = React.createContext<{ toasts: ToastItem[]; toast: (m: string, k?: string) => void }>(
-  { toasts: [], toast: () => {} }
+type ToastItem = { id: number; msg: string; kind?: string; sticky?: boolean };
+type ToastApi = { toasts: ToastItem[]; toast: (m: string, k?: string, opts?: { sticky?: boolean }) => number; dismissToast: (id: number) => void };
+const ToastCtx = React.createContext<ToastApi>(
+  { toasts: [], toast: () => -1, dismissToast: () => {} }
 );
 export function useToast() {
   return React.useContext(ToastCtx).toast;
+}
+export function useToastDismiss() {
+  return React.useContext(ToastCtx).dismissToast;
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -36,10 +40,15 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [toasts, setToasts] = React.useState<ToastItem[]>([]);
   const [, force] = React.useState(0);
 
- const toast = React.useCallback((msg: string, kind?: string) => {
+ const toast = React.useCallback((msg: string, kind?: string, opts?: { sticky?: boolean }): number => {
     const id = Date.now() + Math.random();
-    setToasts((ts) => ts.concat([{ id, msg, kind }]));
-    setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 2900);
+    setToasts((ts) => ts.concat([{ id, msg, kind, sticky: opts && opts.sticky }]));
+    /* sticky toasts stay until dismissToast(id) — used for the sync "waiting" notice */
+    if (!(opts && opts.sticky)) setTimeout(() => setToasts((ts) => ts.filter((x) => x.id !== id)), 2900);
+    return id;
+  }, []);
+  const dismissToast = React.useCallback((id: number) => {
+    setToasts((ts) => ts.filter((x) => x.id !== id));
   }, []);
 
   React.useEffect(() => {
@@ -67,7 +76,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const t = React.useCallback((s: string) => tt(s, lang), [lang]);
 
   const langValue = React.useMemo(() => ({ lang, setLang, t }), [lang, setLang, t]);
-  const toastValue = React.useMemo(() => ({ toasts, toast }), [toasts, toast]);
+  const toastValue = React.useMemo(() => ({ toasts, toast, dismissToast }), [toasts, toast, dismissToast]);
 
   return (
     <ThemeProvider attribute="class" storageKey="jl_theme" defaultTheme="light" enableSystem={false}>
