@@ -165,9 +165,12 @@ export function schedulePush() {
 export function pullUserData(done?: (r: { updated: boolean; error?: boolean; http?: boolean }) => void) {
   if (typeof fetch === 'undefined' || !cloudEnabled()) { if (done) done({ updated: false }); return; }
   fetch(qs(), { headers: cloudHeaders() })
-    .then((r) => {
-      if (!r.ok) return { __failed: true, status: r.status }; /* server reached, but errored */
-      return r.json().then((rows: any) => ({ __failed: false, rows }));
+    .then(async (r) => {
+      /* both branches return the SAME shape ({__failed, status, rows}) so
+         TypeScript infers one type — the previous version mixed a plain
+         object with a Promise of a different shape and failed the build */
+      if (!r.ok) return { __failed: true, status: r.status, rows: null }; /* server reached, but errored */
+      return { __failed: false, status: r.status, rows: await r.json() };
     })
     .then((res: any) => {
       if (res && res.__failed) { console.log('[sync] pull failed: HTTP', res.status); if (done) done({ updated: false, error: true, http: true }); return; }
