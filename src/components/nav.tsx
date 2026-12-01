@@ -168,7 +168,7 @@ export function Nav() {
           <div className="ml-auto flex items-center gap-2 pl-2">
             {/* visible build tag — lets us verify on any device which build is
                 actually running (deploy/cache checks) */}
-            <span className="hidden select-none text-[10px] text-muted-foreground sm:inline" title="Site build">v2026-12-01d</span>
+            <span className="hidden select-none text-[10px] text-muted-foreground sm:inline" title="Site build">v2026-12-01e</span>
             <button
               type="button"
               title="Check for new data"

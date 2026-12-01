@@ -3,12 +3,14 @@
    the original: instead of reloading the page when the server is newer,
    we write the merged record and notify subscribers, so React re-renders
    in place without losing in-progress form/quiz state. */
-import { JL_CLOUD, cloudEnabled, cloudHeaders } from './config';
+import { JL_CLOUD, cloudEnabled, cloudHeaders, cloudFetch } from './config';
 import { STORE_KEY, getUser, notify, KINDS, DATA_VER } from './store';
 import type { UserRecord } from './types';
 
+/* the cloud PATH (no origin) — cloudFetch() adds the origin for the direct
+   attempt, and the same path goes to /api/cloud?p= for the relay attempt */
 function qs(): string {
-  return JL_CLOUD.url + '/rest/v1/user_data?select=data&user_id=eq.' + encodeURIComponent(JL_CLOUD.user || 'main');
+  return '/rest/v1/user_data?select=data&user_id=eq.' + encodeURIComponent(JL_CLOUD.user || 'main');
 }
 
 /* true when the record holds real user DATA (kinds, files, kanji images).
@@ -105,7 +107,7 @@ export function pushUserData() {
     if (!userHasContent(local)) return; /* never push an empty record */
     /* fetch the server copy first and MERGE, so no device can ever remove
        another device's items by pushing */
-    fetch(qs(), { headers: cloudHeaders() })
+    cloudFetch(qs(), { headers: cloudHeaders() })
       .then((r) => (r.ok ? r.json() : null))
       .then((rows: any) => {
         const srv = rows && rows[0] && rows[0].data ? rows[0].data : null;
@@ -117,7 +119,7 @@ export function pushUserData() {
         }
         const merged = srv ? mergeRecords(a, b) : local;
         merged._sync = { at: Date.now(), dev: String(navigator.userAgent || '').slice(0, 40) };
-        return fetch(JL_CLOUD.url + '/rest/v1/user_data', {
+        return cloudFetch('/rest/v1/user_data', {
           method: 'POST',
           headers: cloudHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
           body: JSON.stringify({ user_id: JL_CLOUD.user || 'main', data: merged }),
@@ -145,7 +147,7 @@ export function pushUserData() {
       .catch(() => {
         /* server unreadable — fall back to posting local only */
         try {
-          fetch(JL_CLOUD.url + '/rest/v1/user_data', {
+          cloudFetch('/rest/v1/user_data', {
             method: 'POST',
             headers: cloudHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates' }),
             body: JSON.stringify({ user_id: JL_CLOUD.user || 'main', data: local }),
@@ -164,7 +166,7 @@ export function schedulePush() {
 
 export function pullUserData(done?: (r: { updated: boolean; error?: boolean; http?: boolean }) => void) {
   if (typeof fetch === 'undefined' || !cloudEnabled()) { if (done) done({ updated: false }); return; }
-  fetch(qs(), { headers: cloudHeaders() })
+  cloudFetch(qs(), { headers: cloudHeaders() })
     .then(async (r) => {
       /* both branches return the SAME shape ({__failed, status, rows}) so
          TypeScript infers one type — the previous version mixed a plain

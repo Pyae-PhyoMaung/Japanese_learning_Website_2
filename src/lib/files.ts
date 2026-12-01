@@ -3,7 +3,7 @@
    to / downloaded from the Supabase 'jl-files' bucket (<= 40 MB). */
 import type { FileMeta, UserRecord } from './types';
 import { getUser, setUser, notify } from './store';
-import { JL_CLOUD, cloudEnabled, cloudFileUrl, cloudHeaders } from './config';
+import { JL_CLOUD, cloudEnabled, cloudFilePath, cloudHeaders, cloudFetch } from './config';
 import { mmfixValue } from './zg';
 
 const FDB_NAME = 'jl-files';
@@ -111,7 +111,7 @@ export async function filesTrashed(): Promise<FileMeta[]> {
 function cloudUpload(id: string, blob: Blob, type?: string) {
   if (!cloudEnabled()) return;
   const go = (n: number) => {
-    fetch(cloudFileUrl(id), {
+    cloudFetch(cloudFilePath(id), {
       method: 'POST',
       headers: cloudHeaders({ 'x-upsert': 'true', 'Content-Type': type || 'application/octet-stream' }),
       body: blob,
@@ -135,7 +135,7 @@ export async function filePut(meta: FileMeta, blob?: Blob): Promise<FileMeta> {
 export async function fileGet(id: string): Promise<FileRec> {
   const fromServer = async (): Promise<FileRec> => {
     if (!cloudEnabled()) throw new Error('File not found on this device and cloud sync is not configured');
-    const r = await fetch(cloudFileUrl(id), { headers: cloudHeaders() });
+    const r = await cloudFetch(cloudFilePath(id), { headers: cloudHeaders() });
     if (!r.ok) throw new Error('File not found on this device or the server');
     const b = await r.blob();
     const meta = ((getUser().files && getUser().files!.added) || []).filter((m) => m.id === id)[0] || ({} as FileMeta);
@@ -193,7 +193,7 @@ export async function fileRestore(id: string) {
 export function fileDel(id: string) {
   fileMetaRemove(id);
   if (cloudEnabled()) {
-    try { fetch(cloudFileUrl(id), { method: 'DELETE', headers: cloudHeaders() }).catch(() => {}); } catch (e) {}
+    try { cloudFetch(cloudFilePath(id), { method: 'DELETE', headers: cloudHeaders() }).catch(() => {}); } catch (e) {}
   }
   return fop('readwrite', (s) => s.delete(id)).catch(() => {});
 }
@@ -220,7 +220,7 @@ export async function repairCloudFiles(): Promise<number> {
     const rows: any[] = await fop<any>('readonly', (s) => s.getAll());
     const locals = (rows || []).filter((r) => r && r.blob && !r.trashed);
     if (!locals.length) return 0;
-    const res = await fetch(JL_CLOUD.url + '/storage/v1/object/list/' + JL_CLOUD.bucket, {
+    const res = await cloudFetch('/storage/v1/object/list/' + JL_CLOUD.bucket, {
       method: 'POST',
       headers: cloudHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ prefix: (JL_CLOUD.user || 'main') + '/', limit: 1000, offset: 0 }),
