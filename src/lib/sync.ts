@@ -11,6 +11,25 @@ function qs(): string {
   return JL_CLOUD.url + '/rest/v1/user_data?select=data&user_id=eq.' + encodeURIComponent(JL_CLOUD.user || 'main');
 }
 
+/* true when the record holds real user DATA (kinds, files, kanji images).
+   Boot metadata (dataver) and interface prefs (lang/theme/level) do NOT
+count, so a fresh or wiped browser is treated as empty and will adopt the
+   cloud record even if something stamped its _sync.at with "now". */
+export function hasUserData(u: any): boolean {
+  if (!u || typeof u !== 'object') return false;
+  for (const kind of KINDS) {
+    const s = u[kind];
+    if (!s || typeof s !== 'object') continue;
+    if (Array.isArray(s.added) && s.added.length) return true;
+    if (s.edited && typeof s.edited === 'object' && !Array.isArray(s.edited) && Object.keys(s.edited).length) return true;
+    if (s.deleted && typeof s.deleted === 'object' && !Array.isArray(s.deleted) && Object.keys(s.deleted).length) return true;
+  }
+  if (u.files && Array.isArray(u.files.added) && u.files.added.length) return true;
+  const kimg = u.prefs && u.prefs.kimg;
+  if (kimg && typeof kimg === 'object' && Object.keys(kimg).length) return true;
+  return false;
+}
+
 /* a record with no user content at all must never be pushed — pushing
    emptiness can only destroy the newer cloud copy */
 export function userHasContent(u: any): boolean {
@@ -152,7 +171,10 @@ export function pullUserData(done?: (r: { updated: boolean }) => void) {
       if (!srv || !srv._sync) { if (done) done({ updated: false }); return; }
       const local = getUser();
       const lat = (local && local._sync && local._sync.at) || 0;
-      if ((srv._sync.at || 0) > lat) {
+      /* pull when the server is newer, OR when this device holds nothing
+         while the cloud has data — a fresh or cleared browser must adopt the
+         cloud record even if something stamped its _sync.at with "now" */
+      if ((srv._sync.at || 0) > lat || (hasUserData(srv) && !hasUserData(local))) {
         let merged: UserRecord;
         if (!userHasContent(local)) {
           merged = srv; /* nothing here — just take the server copy */

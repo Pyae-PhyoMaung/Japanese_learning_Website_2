@@ -98,7 +98,33 @@ export function migrateDataset() {
     u.prefs.dataver = DATA_VER;
     u.kanji = { added: [], edited: {}, deleted: {} };
     u.vocab = { added: [], edited: {}, deleted: {} };
-    setUser(u); /* local write + schedulePush (the push strips the stale server kinds) */
+    /* does this record hold anything of the user's? */
+    let hasContent = false;
+    try {
+      for (const k of KINDS as readonly string[]) {
+        const s = u[k];
+        if (!s || typeof s !== 'object') continue;
+        if ((Array.isArray(s.added) && s.added.length) ||
+            (s.edited && Object.keys(s.edited).length) ||
+            (s.deleted && Object.keys(s.deleted).length)) { hasContent = true; break; }
+      }
+      if (!hasContent && u.files && Array.isArray(u.files.added) && u.files.added.length) hasContent = true;
+      if (!hasContent) {
+        const kimg = u.prefs && u.prefs.kimg;
+        if (kimg && typeof kimg === 'object' && Object.keys(kimg).length) hasContent = true;
+      }
+    } catch (e2) {}
+    if (hasContent) {
+      setUser(u); /* local write + schedulePush (the push strips the stale server kinds) */
+    } else {
+      /* an EMPTY record must NOT stamp a fresh _sync.at — setUser would write
+         Date.now() and pullUserData's newer-server gate would then skip the
+         cloud forever (the "updated the site and everything disappeared"
+         bug). Mark it ancient instead, so the first pull immediately adopts
+         the cloud record. */
+      u._sync = { at: 0, dev: 'migrate' };
+      try { localStorage.setItem(STORE_KEY, JSON.stringify(u)); } catch (e2) {}
+    }
   } catch (e) {}
 }
 
