@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { speak } from '@/lib/tts';
 import { kimgGet, kimgSet } from '@/lib/jl';
 import { fileGet, filePut, fileDel, filesList } from '@/lib/files';
+import { kanjiImageSrc } from '@/lib/kanjiImages';
 import type { Kanji, Vocab, FileMeta } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useT, useToast } from '@/components/providers';
@@ -133,16 +134,28 @@ function KanjiDetail({ k, onClose }: { k: Kanji; onClose: () => void }) {
   const fileInp = React.useRef<HTMLInputElement>(null);
 
   React.useEffect(() => {
-    if (!fid) { setImgUrl(null); setImgErr(false); return; }
     let alive = true;
     setImgErr(false);
+    if (!fid) {
+      /* no attached image — show the bundled static copy, which ships with
+         the site and cannot be lost to sync */
+      const st = kanjiImageSrc(k.id);
+      setImgUrl(st);
+      if (!st) setImgErr(true);
+      return () => { alive = false; };
+    }
     fileGet(fid).then((f) => {
       if (!alive) return;
       if (f && f.blob) setImgUrl(URL.createObjectURL(f.blob));
+      else if (kanjiImageSrc(k.id)) setImgUrl(kanjiImageSrc(k.id));
       else setImgErr(true);
-    }).catch(() => { if (alive) setImgErr(true); });
+    }).catch(() => {
+      if (!alive) return;
+      const st = kanjiImageSrc(k.id);
+      if (st) setImgUrl(st); else setImgErr(true);
+    });
     return () => { alive = false; };
-  }, [fid]);
+  }, [fid, k.id]);
 
   const attach = (id: string) => {
     kimgSet(k.id, id);

@@ -7,6 +7,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { kanjiList, vocabList, grammarList, chapterTitle, kimgGet, useJL } from '@/lib/jl';
+import { kanjiImageSrc } from '@/lib/kanjiImages';
 import { pref } from '@/lib/store';
 import { fileGet } from '@/lib/files';
 import { LevelBar } from '@/components/level-bar';
@@ -105,8 +106,16 @@ export default function LearnPage() {
   React.useEffect(() => { setIdx(0); setRevealed(false); }, [tab, mode, pickedKey, qLower]);
   React.useEffect(() => {
     setImgUrl(null);
-    if (cur && tab === 'kanji' && kimgGet(cur.id)) {
-      fileGet(kimgGet(cur.id)!).then((f) => { if (f && f.blob) setImgUrl(URL.createObjectURL(f.blob)); }).catch(() => {});
+    if (cur && tab === 'kanji') {
+      const fid = kimgGet(cur.id);
+      if (fid) {
+        fileGet(fid).then((f) => {
+          if (f && f.blob) setImgUrl(URL.createObjectURL(f.blob));
+          else setImgUrl(kanjiImageSrc(cur.id));
+        }).catch(() => setImgUrl(kanjiImageSrc(cur.id)));
+      } else {
+        setImgUrl(kanjiImageSrc(cur.id));
+      }
     }
   }, [cur && cur.id, tab]);
 

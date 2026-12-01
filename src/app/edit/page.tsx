@@ -9,7 +9,8 @@
    Vocabulary page. */
 import * as React from 'react';
 import { kanjiList, vocabList, grammarList, sentenceList, kexVocab, merged, chapters, chapterTitle, useJL } from '@/lib/jl';
-import { pref, save, remove, getUser, setUser, notify } from '@/lib/store';
+import { pref, save, remove, getUser, setUser, notify, KINDS } from '@/lib/store';
+import { mergeRecords } from '@/lib/sync';
 import { PageHead } from '@/components/page-head';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
@@ -271,8 +272,27 @@ export default function EditPage() {
       try {
         const data = JSON.parse(String(r.result));
         if (!data || typeof data !== 'object') throw new Error('bad');
-        setUser(data);
-        toast('Backup restored 📤 (it will merge into your cloud data)', 'ok');
+        /* MERGE instead of replace: the backup must add everything it holds
+           (kanji, vocab, grammar, sentences, tests, files, prefs like kimg)
+           without erasing anything already on this device. Backup wins per
+           id; nothing is dropped. */
+        const restored = mergeRecords(getUser(), data);
+        setUser(restored);
+        /* friendly count of what the backup brought in */
+        const parts: string[] = [];
+        try {
+          for (const k of KINDS) {
+            const s: any = (data as any)[k];
+            const n = (s && Array.isArray(s.added) ? s.added.length : 0)
+              + (s && s.edited ? Object.keys(s.edited).length : 0);
+            if (n) parts.push(k + ' ×' + n);
+          }
+          const fl: any = (data as any).files;
+          if (fl && Array.isArray(fl.added) && fl.added.length) parts.push('files ×' + fl.added.length);
+          const pimg: any = (data as any).prefs && (data as any).prefs.kimg;
+          if (pimg) parts.push('kanji images ×' + Object.keys(pimg).length);
+        } catch (e2) {}
+        toast('Backup restored 📤 — kept everything here and added: ' + (parts.join(', ') || 'no new items'), 'ok');
       } catch (e) { toast('That file is not a valid backup.', 'err'); }
     };
     r.readAsText(f);
