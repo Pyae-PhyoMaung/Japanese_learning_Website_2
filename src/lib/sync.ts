@@ -162,11 +162,12 @@ export function schedulePush() {
   syncTimer = setTimeout(pushUserData, 1500);
 }
 
-export function pullUserData(done?: (r: { updated: boolean }) => void) {
+export function pullUserData(done?: (r: { updated: boolean; error?: boolean }) => void) {
   if (typeof fetch === 'undefined' || !cloudEnabled()) { if (done) done({ updated: false }); return; }
   fetch(qs(), { headers: cloudHeaders() })
     .then((r) => (r.ok ? r.json() : null))
     .then((rows: any) => {
+      if (rows === null) { if (done) done({ updated: false, error: true }); return; } /* fetch or server error */
       const srv = rows && rows[0] && rows[0].data;
       if (!srv || !srv._sync) { if (done) done({ updated: false }); return; }
       const local = getUser();
@@ -192,7 +193,7 @@ export function pullUserData(done?: (r: { updated: boolean }) => void) {
         if (done) done({ updated: true });
       } else if (done) done({ updated: false });
     })
-    .catch(() => { if (done) done({ updated: false }); });
+    .catch(() => { if (done) done({ updated: false, error: true }); });
 }
 
 export function startLiveSync() {

@@ -248,6 +248,9 @@ function KanjiDetail({ k, onClose }: { k: Kanji; onClose: () => void }) {
               </>
             ) : (
               <>
+                {imgUrl ? (
+                  <img src={imgUrl} alt="memory image" className="mx-auto max-h-64 rounded-lg border" />
+                ) : null}
                 <div className="flex justify-center gap-2">
                   <Button size="sm" onClick={() => fileInp.current?.click()}>{t('⬆️ Upload image')}</Button>
                   <Button size="sm" variant="outline" onClick={openPicker}>{t('🗂️ Pick from my files')}</Button>

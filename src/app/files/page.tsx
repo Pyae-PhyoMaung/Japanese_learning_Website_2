@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useT, useToast } from '@/components/providers';
 import { fmtSize, uid } from '@/lib/utils';
+import { subscribe } from '@/lib/store';
 
 const CATS = ['image', 'pdf', 'video', 'audio', 'doc', 'other'];
 const CAT_ICON: Record<string, string> = { image: '🖼️', pdf: '📕', video: '🎬', audio: '🎵', doc: '📄', other: '📦' };
@@ -38,6 +39,12 @@ export default function FilesPage() {
     filesTrashed().then(setTrash).catch(() => setTrash([]));
   }, []);
   React.useEffect(() => { setMounted(true); refresh(); }, [refresh]);
+  /* the boot-time cloud pull can land AFTER this page mounted — re-read the
+     file list whenever the store changes, so adopted files appear in place */
+  React.useEffect(() => {
+    const un = subscribe(() => refresh());
+    return () => { un(); };
+  }, [refresh]);
 
   const upload = (f: File | null) => {
     if (!f) return;

@@ -151,12 +151,12 @@ export function Nav() {
           <div className="ml-auto flex items-center gap-2 pl-2">
             {/* visible build tag — lets us verify on any device which build is
                 actually running (deploy/cache checks) */}
-            <span className="hidden select-none text-[10px] text-muted-foreground sm:inline" title="Site build">v2026-12-01b</span>
+            <span className="hidden select-none text-[10px] text-muted-foreground sm:inline" title="Site build">v2026-12-01c</span>
             <button
               type="button"
               title="Check for new data"
               className="flex h-8 w-8 items-center justify-center rounded-full border bg-card text-sm hover:bg-accent"
-              onClick={() => pullUserData((r) => toast(r && r.updated ? 'Data updated ✓' : 'Already up to date', 'ok'))}
+              onClick={() => pullUserData((r) => toast(r && r.error ? 'Sync failed — check your connection' : r && r.updated ? 'Data updated ✓' : 'Already up to date', r && r.error ? 'err' : 'ok'))}
             >
               ↻
             </button>
